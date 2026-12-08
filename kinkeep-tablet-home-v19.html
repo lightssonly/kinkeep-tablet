@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>KinKeep · Shared Family Tablet</title>
+<!--
+  KinKeep Home v19 — DRAFT, Dec 8 2026. NOT live, NOT tested in-world.
+  Home page only: a compact launcher + shared-safe dashboard. Everything else
+  lives behind the app tiles and opens through the in-world tablet menu —
+  never through a browser link and never on this shared screen.
+  Design target: whole dashboard visible with NO scrolling at 650px wide
+  and 600px tall (fits a 650x650 square MOAP face with room to spare).
+  No localStorage, no forms, no PIN fields, no external links, no live data.
+  Widgets show generic prompts only — zero private family data on this page.
+-->
+<style>
+:root{--a:#7958b1;--ink:#302743;--muted:#6a607a;--paper:#fff;--edge:#e7def0}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font:15px/1.4 'Segoe UI',Arial,sans-serif;color:var(--ink);background:#ece5f5;overflow-x:hidden}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #327bbb;outline-offset:2px}
+.shell{max-width:650px;margin:auto;padding:10px 14px 8px;min-height:100vh;background:linear-gradient(135deg,#fff0f5,#eee8ff 55%,#dff4ff);display:flex;flex-direction:column;gap:8px}
+/* Header — one slim row: logo + SLT clock + shared-screen badge */
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.logo{font-size:19px;font-weight:850;color:#563b82;white-space:nowrap}
+.logo small{display:block;font-size:10px;font-weight:600;color:var(--muted)}
+.head-right{display:flex;align-items:center;gap:6px}
+.chip{border:1px solid #fff;background:#ffffffb7;border-radius:20px;padding:5px 9px;font-size:12px;white-space:nowrap}
+.lock{font-size:11px;font-weight:700;color:#563b82}
+/* Hero — slim welcome strip, live SLT time + date, nothing else */
+.hero{background:linear-gradient(115deg,#8b6bc0,#6989bb);color:#fff;border-radius:18px;padding:9px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hero .hi{font-size:17px;font-weight:800;line-height:1.2}
+.hero .date{font-size:11px;opacity:.94;margin-top:2px}
+.hero .clock{font-size:26px;font-weight:800;line-height:1;white-space:nowrap}
+.hero .clock small{display:block;font-size:10px;font-weight:600;opacity:.9;text-align:right}
+/* Apps — 4 columns x 2 rows, matching emojis, v18 set + Goals + Routines */
+.card{background:#fffcff;border:1px solid var(--edge);border-radius:16px;padding:10px 12px}
+.card h2{font-size:15px;margin:0 0 8px}
+.apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.app{min-height:62px;border:1px solid var(--edge);border-radius:13px;background:#f7f2ff;color:#3c3155;padding:5px 2px;font-weight:700;font-size:13px}
+.app .em{font-size:23px;display:block;line-height:1.1}
+.app:hover{background:#efe6ff}
+.app[aria-pressed="true"]{background:#e4d6fb;border-color:#b79ae0;box-shadow:inset 0 0 0 1px #b79ae0}
+/* Widgets — two small shared-safe prompt cards, side by side. Generic text only. */
+.widgets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.widget{padding:9px 11px}
+.widget h3{font-size:13px;margin:0 0 4px}
+.widget p{font-size:12px;margin:0 0 7px;color:#4a3f5e}
+.widget .safe{font-size:10px;color:var(--muted)}
+.mini{border:0;background:#eee8f5;color:#554175;border-radius:10px;padding:6px 10px;font-weight:700;font-size:12px}
+.mini:hover{background:#e2d4f5}
+/* Info bar — what the tapped app is + how to open it in-world */
+.info{background:#fff4d9;border:1px solid #f4dfa7;border-radius:14px;padding:9px 12px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.info p{margin:0;font-size:13px;line-height:1.35}
+.info p strong{color:#563b82}
+.info .reset{flex:0 0 auto;border:0;background:#ffffffba;color:#583c84;border-radius:10px;padding:6px 10px;font-weight:700;font-size:12px}
+/* Footer — draft honesty line */
+.foot{font-size:11px;color:#6e6380;text-align:center;margin:2px 0 0;line-height:1.4}
+@media(max-width:420px){.apps{grid-template-columns:repeat(4,minmax(0,1fr))}.app{font-size:11px;min-height:56px}.app .em{font-size:19px}.hero .clock{font-size:21px}.widgets{grid-template-columns:1fr 1fr}}
+</style></head>
+<body><main class="shell">
+  <div class="head">
+    <div class="logo">✿ KinKeep <small>Family Studio · Home v19 · Draft</small></div>
+    <div class="head-right"><span class="chip" id="slt">SLT · --:--</span><span class="chip lock">🔒 Shared screen</span></div>
+  </div>
+
+  <div class="hero">
+    <div><div class="hi">Welcome Home! ♡</div><div class="date" id="date">Loading date…</div></div>
+    <div class="clock"><span id="clock">--:--</span><small>Second Life Time</small></div>
+  </div>
+
+  <div class="card">
+    <h2>My Apps ✨</h2>
+    <div class="apps">
+      <button class="app" type="button" data-app="chores"><span class="em">🧹</span>Chores</button>
+      <button class="app" type="button" data-app="family"><span class="em">🏡</span>Family</button>
+      <button class="app" type="button" data-app="calendar"><span class="em">📅</span>Calendar</button>
+      <button class="app" type="button" data-app="rewards"><span class="em">⭐</span>Rewards</button>
+      <button class="app" type="button" data-app="notes"><span class="em">💌</span>Notes</button>
+      <button class="app" type="button" data-app="goals"><span class="em">🎯</span>Goals</button>
+      <button class="app" type="button" data-app="routines"><span class="em">🌞</span>Routines</button>
+      <button class="app" type="button" data-app="settings"><span class="em">⚙️</span>Settings</button>
+    </div>
+  </div>
+
+  <div class="widgets">
+    <div class="card widget">
+      <h3>📌 Family Note</h3>
+      <p>Your family note lives in the Notes app.</p>
+      <button class="mini" type="button" data-app="notes">Open Notes 💌</button>
+      <div class="safe">Shared screen · no note text shown here</div>
+    </div>
+    <div class="card widget">
+      <h3>📅 Coming Up</h3>
+      <p>Your events live in the Calendar app.</p>
+      <button class="mini" type="button" data-app="calendar">Open Calendar 📅</button>
+      <div class="safe">Shared screen · no event details shown here</div>
+    </div>
+  </div>
+
+  <div class="info">
+    <p id="infoText"><strong>👆 Tap an app above.</strong> KinKeep opens it from the tablet menu in-world — private data never appears on this shared screen.</p>
+    <button class="reset" type="button" id="resetInfo">↺ Home</button>
+  </div>
+
+  <p class="foot">KinKeep Home v19 · DRAFT — not live, not tested in-world · Shared screen only: no private family data, no PIN entry · Open apps from the tablet menu</p>
+</main>
+<script>
+'use strict';
+/* Live SLT clock only. No storage, no network, no private data. */
+function tick(){
+  var d=new Date();
+  var t=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit',hour12:true}).format(d);
+  document.getElementById('clock').textContent=t;
+  document.getElementById('slt').textContent='SLT · '+t;
+  document.getElementById('date').textContent=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(d);
+}
+tick();setInterval(tick,30000);
+
+/* App tiles + widget buttons: show what the app is and how to open it in-world.
+   Nothing navigates to a browser page — the tablet menu is the way in. */
+var INFO={
+  chores:'<strong>🧹 Chores</strong> — assign, submit and approve chores in-world. Parent: <code>/984619 login</code> · Youth / Teen: <code>/984625 chores</code>',
+  family:'<strong>🏡 Family</strong> — Parents manage members and permissions here. Parent-only. Open from the tablet menu.',
+  calendar:'<strong>📅 Calendar</strong> — family events and reminders, live from KinKeep. Open from the tablet menu.',
+  rewards:'<strong>⭐ Rewards</strong> — stars and points earned from approved chores. Open from the tablet menu.',
+  notes:'<strong>💌 Notes</strong> — family notes and private notes. Open from the tablet menu.',
+  goals:'<strong>🎯 Goals &amp; Allowance</strong> — Teens track goals here; goal rewards and chore rewards combine into one weekly allowance. Open from the tablet menu.',
+  routines:'<strong>🌞 Routines</strong> — daily routines and reminders. Open from the tablet menu.',
+  settings:'<strong>⚙️ Settings</strong> — household and appearance settings. Parent-only. Open from the tablet menu.'
+};
+var DEFAULT_INFO='<strong>👆 Tap an app above.</strong> KinKeep opens it from the tablet menu in-world — private data never appears on this shared screen.';
+var infoText=document.getElementById('infoText');
+function pick(app){
+  document.querySelectorAll('.app').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.app===app?'true':'false')});
+  infoText.innerHTML=INFO[app]||DEFAULT_INFO;
+}
+document.querySelectorAll('[data-app]').forEach(function(b){
+  b.addEventListener('click',function(){pick(b.dataset.app)});
+});
+document.getElementById('resetInfo').addEventListener('click',function(){
+  document.querySelectorAll('.app').forEach(function(b){b.setAttribute('aria-pressed','false')});
+  infoText.innerHTML=DEFAULT_INFO;
+});
+</script></body></html>
