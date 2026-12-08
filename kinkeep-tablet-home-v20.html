@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>KinKeep · Family Tablet</title>
+<!--
+  KinKeep Home v20 — DRAFT, Dec 8 2026. Live shared-screen dashboard.
+  Tap an app to open its content on this tablet screen. Notes and calendar
+  previews stay on Home. No PIN entry, no UUIDs, no allowance L$ amounts.
+  With ?tablet=<uuid>&cred=<64-hex> it fetches kinkeep-shared-screen.
+  Without credentials it renders clearly labelled demo data for review.
+-->
+<style>
+:root{--a:#7958b1;--ink:#302743;--muted:#6a607a;--edge:#e7def0;--soft:#f7f2ff;--good:#237a57;--wait:#9a6414;--redo:#a33d63}
+/* Sizing revision Dec 8 (Rhea): fill the tablet face edge to edge, big
+   readable type and tiles, page scroll allowed instead of squeezing.
+   Root font scales with the viewport; everything below is in rem. */
+html{font-size:clamp(16px,min(1.85vw,2.9vh),28px)}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font:1rem/1.35 'Segoe UI',Arial,sans-serif;color:var(--ink);background:linear-gradient(135deg,#fff0f5,#eee8ff 55%,#dff4ff);overflow-x:hidden}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible{outline:3px solid #327bbb;outline-offset:2px}
+.shell{width:100vw;min-height:100dvh;margin:0;padding:.6rem .85rem .5rem;background:linear-gradient(135deg,#fff0f5,#eee8ff 55%,#dff4ff);display:flex;flex-direction:column;gap:.45rem}
+.head{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:2.4rem;padding:.15rem .1rem;background:linear-gradient(135deg,#fff0f5,#f3ecff)}
+.logo{font-size:1.45rem;font-weight:850;color:#563b82;white-space:nowrap;line-height:1}
+.logo small{display:block;font-size:.72rem;font-weight:650;color:var(--muted);margin-top:.2rem}
+.head-right{display:flex;align-items:center;gap:.45rem}
+.chip{border:1px solid #fff;background:#ffffffb8;border-radius:20px;padding:.35rem .65rem;font-size:.85rem;white-space:nowrap}
+.mode{font-size:.8rem;font-weight:800;color:#563b82}
+.mode.demo{color:#8a5a00;background:#fff0c2}
+.hero{background:linear-gradient(115deg,#8b6bc0,#6989bb);color:#fff;border-radius:1.15rem;padding:.45rem 1.05rem;min-height:3.3rem;display:flex;align-items:center;justify-content:space-between;gap:.7rem}
+.hero .hi{font-size:1.4rem;font-weight:850;line-height:1.15}
+.hero .date{font-size:.82rem;opacity:.95;margin-top:.15rem}
+.hero .clock{font-size:1.85rem;font-weight:850;line-height:1;white-space:nowrap;text-align:right}
+.hero .clock small{display:block;font-size:.72rem;font-weight:650;opacity:.92;margin-top:.15rem}
+main{flex:1;display:flex;flex-direction:column;gap:.45rem}
+.card{background:#fffcff;border:1px solid var(--edge);border-radius:1.1rem;padding:.65rem .8rem}
+.card h2{font-size:1.2rem;margin:0 0 .45rem}
+.apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem}
+.app{min-height:4.7rem;border:1px solid var(--edge);border-radius:.95rem;background:var(--soft);color:#3c3155;padding:.4rem .2rem;font-weight:800;font-size:1.12rem}
+.app .em{font-size:2.1rem;display:block;line-height:1.12}
+.app:hover,.child-card:hover,.mini:hover{background:#efe6ff}
+.home-grid{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;flex:1}
+.preview{display:flex;flex-direction:column;min-height:7.4rem}
+.preview-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.4rem}
+.preview-head h2{margin:0}
+.mini{border:0;background:#eee8f5;color:#554175;border-radius:.7rem;padding:.4rem .75rem;font-weight:800;font-size:.9rem;min-height:2.25rem}
+.preview-list{display:flex;flex-direction:column;gap:.5rem;flex:1}
+.note-preview,.event-preview{background:#fbf8ff;border:1px solid #eee5f8;border-radius:.85rem;padding:.6rem .75rem;flex:1;display:flex;flex-direction:column;justify-content:center}
+.note-preview strong,.event-preview strong{display:block;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note-preview span,.event-preview span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.92rem;color:#554a68;margin-top:.15rem}
+.more{font-size:.82rem;color:var(--muted);font-weight:700}
+.empty{color:var(--muted);font-size:.98rem;background:#fbf8ff;border:1px dashed #d9cbed;border-radius:.85rem;padding:1rem;text-align:center}
+.status{position:sticky;bottom:0;z-index:5;min-height:1.9rem;display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.85rem;color:#6e6380;padding:.25rem .1rem;background:linear-gradient(135deg,#f6efff,#e4f3ff)}
+.status strong{color:#563b82}
+.refresh{border:0;background:#ffffffba;color:#583c84;border-radius:.7rem;padding:.45rem .8rem;font-weight:800;font-size:.88rem;min-height:2.4rem}
+.view{display:none;flex:1;flex-direction:column}
+.view.active{display:flex}
+.view-head{display:flex;align-items:center;gap:.7rem;margin-bottom:.65rem}
+.back{border:0;background:#eee8f5;color:#554175;border-radius:.8rem;padding:.65rem .95rem;font-weight:850;font-size:1rem;min-height:3rem}
+.view-title{font-size:1.45rem;font-weight:850;color:#563b82;line-height:1.1}
+.view-sub{font-size:.9rem;color:var(--muted);margin-top:.15rem}
+.scroll{padding-right:.15rem}
+.child-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(21rem,100%),1fr));gap:.65rem}
+.child-card{text-align:left;border:1px solid var(--edge);background:var(--soft);border-radius:1.05rem;padding:.95rem;min-height:7.2rem}
+.child-top{display:flex;align-items:center;gap:.7rem}
+.avatar{width:3.1rem;height:3.1rem;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:1.8rem;flex:0 0 auto;border:1px solid var(--edge)}
+.child-name{font-size:1.25rem;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.child-role{font-size:.9rem;color:var(--muted);font-weight:700}
+.child-stats{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.75rem}
+.pill{display:inline-flex;align-items:center;border-radius:999px;background:#fff;border:1px solid var(--edge);padding:.32rem .65rem;font-size:.9rem;font-weight:800}
+.pill.good{color:var(--good)}.pill.wait{color:var(--wait)}.pill.redo{color:var(--redo)}
+.section-title{font-size:1.05rem;font-weight:850;color:#563b82;margin:.8rem 0 .5rem}
+.section-title:first-child{margin-top:0}
+.rows{display:flex;flex-direction:column;gap:.5rem}
+.row{display:flex;align-items:center;justify-content:space-between;gap:.8rem;background:#fbf8ff;border:1px solid #eee5f8;border-radius:.85rem;padding:.65rem .8rem;min-height:3.4rem}
+.row-main{min-width:0}
+.row-title{font-weight:800;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-sub{font-size:.9rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.1rem}
+.row-side{text-align:right;flex:0 0 auto;font-size:.9rem;font-weight:850}
+.profile-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(11rem,100%),1fr));gap:.65rem}
+.profile{background:var(--soft);border:1px solid var(--edge);border-radius:1.05rem;padding:1rem .6rem;text-align:center;min-height:8rem}
+.profile .avatar{margin:0 auto .55rem;width:3.5rem;height:3.5rem;font-size:2.05rem}
+.profile strong{display:block;font-size:1.08rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.profile span{font-size:.9rem;color:var(--muted);font-weight:700}
+.message{flex:1;display:grid;place-items:center;text-align:center;padding:1.6rem}
+.message .big{font-size:2.8rem;margin-bottom:.6rem}
+.message h2{margin:0 0 .45rem;font-size:1.45rem;color:#563b82}
+.message p{margin:0 auto 1rem;max-width:32rem;color:#554a68;font-size:1rem}
+.primary{border:0;background:#7958b1;color:#fff;border-radius:.85rem;padding:.75rem 1.2rem;font-weight:850;font-size:1rem;min-height:3.2rem}
+.hidden{display:none!important}
+@media(max-width:520px){.shell{padding:.55rem}.apps{gap:.45rem}.app{font-size:.92rem;min-height:4.3rem}.app .em{font-size:1.7rem}.home-grid{grid-template-columns:1fr 1fr}.hero .clock{font-size:1.55rem}.logo{font-size:1.3rem}}
+</style></head>
+<body><main class="shell" id="shell">
+  <div class="head">
+    <div class="logo">✿ KinKeep <small id="householdName">Family Studio · Home v20</small></div>
+    <div class="head-right"><span class="chip" id="slt">SLT · --:--</span><span class="chip mode demo" id="modeBadge">Demo data</span></div>
+  </div>
+
+  <div class="hero">
+    <div><div class="hi">Welcome Home! ♡</div><div class="date" id="date">Loading date…</div></div>
+    <div class="clock"><span id="clock">--:--</span><small>Second Life Time</small></div>
+  </div>
+
+  <main id="main">
+    <section class="view active" id="view-home" aria-label="Home">
+      <div class="card">
+        <h2>My Apps ✨</h2>
+        <div class="apps" id="apps"></div>
+      </div>
+      <div class="home-grid">
+        <div class="card preview">
+          <div class="preview-head"><h2>💌 Family Notes</h2><button class="mini" type="button" data-open="notes">Open</button></div>
+          <div class="preview-list" id="homeNotes"></div>
+        </div>
+        <div class="card preview">
+          <div class="preview-head"><h2>📅 Coming Up</h2><button class="mini" type="button" data-open="calendar">Open</button></div>
+          <div class="preview-list" id="homeEvents"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view card" id="view-app" aria-label="App">
+      <div class="view-head">
+        <button class="back" type="button" id="backButton">← Back</button>
+        <div><div class="view-title" id="viewTitle">App</div><div class="view-sub" id="viewSub"></div></div>
+      </div>
+      <div class="scroll" id="viewBody"></div>
+    </section>
+
+    <section class="view card" id="view-message" aria-label="Message">
+      <div class="message">
+        <div>
+          <div class="big" id="messageEmoji">🌸</div>
+          <h2 id="messageTitle">Loading your family tablet…</h2>
+          <p id="messageText">Just a moment while KinKeep gets everything ready.</p>
+          <button class="primary hidden" type="button" id="retryButton">Try again</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="status"><span id="statusText"><strong>Demo preview</strong> · Add tablet pairing to see live family data</span><button class="refresh" type="button" id="refreshButton">↻ Refresh</button></div>
+</main>
+
+<script>
+'use strict';
+var ENDPOINT='https://qnbnxgaxciqcsszfwsly.supabase.co/functions/v1/kinkeep-shared-screen';
+var REFRESH_MS=60000;
+var APPS=[
+  ['chores','🧹','Chores'],['family','🏡','Family'],['calendar','📅','Calendar'],['rewards','⭐','Rewards'],
+  ['notes','💌','Notes'],['goals','🎯','Goals'],['routines','🌞','Routines'],['settings','⚙️','Settings']
+];
+var DEMO_DATA={
+  ok:true,version:1,timezone:'America/Los_Angeles',slt_date:'2026-12-08',refresh_after_seconds:60,
+  household:{name:'KinKeep TEST Household'},
+  children:[
+    {child_key:'child-1',display_name:'Test Youth',role:'Youth',profile_emoji:'🌸',stars_total:0,points_total:0,approved_chores:0,awaiting_review:0,open_chores:1,
+      chores:[{title:'Make thee bed',points:2,status:'todo',status_label:'To do'}],
+      goals:[{title:'Read for 15 minutes',status:'chosen',status_label:'Chosen',target_minutes:15,goal_date:'2026-12-08'}]},
+    {child_key:'child-2',display_name:'Test Teen',role:'Teen',profile_emoji:'🦋',stars_total:2,points_total:2,approved_chores:1,awaiting_review:0,open_chores:0,
+      chores:[{title:'Clean the kitchen',points:2,status:'approved',status_label:'Approved ⭐'}],goals:[]}
+  ],
+  family_profiles:[
+    {display_name:'Test Parent',role:'Parent',role_label:'Parent',profile_emoji:'⭐'},
+    {display_name:'Test Youth',role:'Youth',role_label:'Youth',profile_emoji:'🌸'},
+    {display_name:'Test Teen',role:'Teen',role_label:'Teen',profile_emoji:'🦋'}
+  ],
+  notes:[{title:'Dinner on the patio tonight',message:'Dinner is on the patio tonight',author_name:'Test Parent',author_emoji:'⭐',pinned:true,created_at:'2026-12-08T09:05:42Z'}],
+  upcoming_events:[{title:'Soccer game',event_date:'2027-01-16',details:''}],
+  routines_today:[{label:'Brush your Teeth',time_slt:'20:30',child_name:'Test Youth',child_emoji:'🌸'}]
+};
+var params=new URLSearchParams(location.search);
+var tabletId=(params.get('tablet')||'').trim().toLowerCase();
+var credential=(params.get('cred')||'').trim().toLowerCase();
+var hasCredentials=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(tabletId)&&/^[a-f0-9]{64}$/.test(credential);
+if(location.search&&window.history&&history.replaceState){history.replaceState(null,'',location.pathname);}
+var state={data:null,view:'home',app:'home',childKey:null,childReturn:'chores',loading:false,lastGoodAt:null};
+function el(id){return document.getElementById(id)}
+function text(tag,className,value){var n=document.createElement(tag);if(className)n.className=className;n.textContent=value==null?'':String(value);return n}
+function clear(node){while(node.firstChild)node.removeChild(node.firstChild)}
+function tick(){
+  var d=new Date();
+  var t=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit',hour12:true}).format(d);
+  el('clock').textContent=t;el('slt').textContent='SLT · '+t;
+  el('date').textContent=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(d);
+}
+tick();setInterval(tick,30000);
+function showView(name){
+  state.view=name;
+  el('view-home').classList.toggle('active',name==='home');
+  el('view-app').classList.toggle('active',name!=='home'&&name!=='message');
+  el('view-message').classList.toggle('active',name==='message');
+}
+function setStatus(html){el('statusText').innerHTML=html}
+function setMode(){
+  var badge=el('modeBadge');
+  if(hasCredentials){badge.textContent='🏡 Family screen';badge.classList.remove('demo');}
+  else{badge.textContent='Demo data';badge.classList.add('demo');}
+}
+function friendlyDate(value){
+  if(!value)return'';
+  var d=new Date(value+'T12:00:00Z');
+  if(isNaN(d.getTime()))return value;
+  return new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric',year:'numeric'}).format(d);
+}
+function friendlyTime(value){
+  var p=String(value||'').split(':');if(p.length<2)return value||'';
+  var h=Number(p[0]),m=Number(p[1]);if(!isFinite(h)||!isFinite(m))return value;
+  var suffix=h>=12?'PM':'AM';var hour=h%12||12;
+  return hour+':'+String(m).padStart(2,'0')+' '+suffix+' SLT';
+}
+function emptyBox(message){return text('div','empty',message)}
+function renderApps(){
+  var wrap=el('apps');clear(wrap);
+  APPS.forEach(function(app){
+    var b=document.createElement('button');b.type='button';b.className='app';b.dataset.open=app[0];
+    b.appendChild(text('span','em',app[1]));b.appendChild(document.createTextNode(app[2]));
+    b.addEventListener('click',function(){openApp(app[0])});wrap.appendChild(b);
+  });
+  document.querySelectorAll('[data-open]').forEach(function(b){
+    if(b.classList.contains('app')||b.dataset.bound)return;
+    b.dataset.bound='true';
+    b.addEventListener('click',function(){openApp(b.dataset.open)});
+  });
+}
+function renderHome(){
+  var data=state.data||DEMO_DATA;
+  el('householdName').textContent=(data.household&&data.household.name?data.household.name:'Family Studio')+' · Home v20';
+  var notes=el('homeNotes');clear(notes);
+  var noteRows=(data.notes||[]).slice(0,2);
+  if(!noteRows.length)notes.appendChild(emptyBox('No family notes yet 💌'));
+  noteRows.forEach(function(note){
+    var card=document.createElement('div');card.className='note-preview';
+    card.appendChild(text('strong','',(note.pinned?'📌 ':'')+(note.title||'Family note')));
+    card.appendChild(text('span','',note.message||''));
+    notes.appendChild(card);
+  });
+  if((data.notes||[]).length>2)notes.appendChild(text('div','more','+ '+((data.notes.length)-2)+' more in Notes'));
+  var events=el('homeEvents');clear(events);
+  var eventRows=(data.upcoming_events||[]).slice(0,3);
+  if(!eventRows.length)events.appendChild(emptyBox('Nothing coming up yet 📅'));
+  eventRows.forEach(function(event){
+    var card=document.createElement('div');card.className='event-preview';
+    card.appendChild(text('strong','',event.title||'Family event'));
+    card.appendChild(text('span','',friendlyDate(event.event_date)+(event.details?' · '+event.details:'')));
+    events.appendChild(card);
+  });
+  if((data.upcoming_events||[]).length>3)events.appendChild(text('div','more','+ '+((data.upcoming_events.length)-3)+' more in Calendar'));
+}
+function childByKey(key){return ((state.data&&state.data.children)||[]).find(function(c){return c.child_key===key})}
+function pill(label,kind){return text('span','pill '+(kind||''),label)}
+function childCard(child,actionLabel,returnApp){
+  var b=document.createElement('button');b.type='button';b.className='child-card';
+  var top=document.createElement('div');top.className='child-top';
+  top.appendChild(text('div','avatar',child.profile_emoji||'⭐'));
+  var who=document.createElement('div');
+  who.appendChild(text('div','child-name',child.display_name||'Child'));
+  who.appendChild(text('div','child-role',(child.role||'')+(actionLabel?' · '+actionLabel:'')));
+  top.appendChild(who);b.appendChild(top);
+  var stats=document.createElement('div');stats.className='child-stats';
+  stats.appendChild(pill('⭐ '+(child.stars_total||0)+' stars','good'));
+  stats.appendChild(pill((child.points_total||0)+' points'));
+  if(child.open_chores)stats.appendChild(pill(child.open_chores+' to do'));
+  if(child.awaiting_review)stats.appendChild(pill(child.awaiting_review+' waiting','wait'));
+  b.appendChild(stats);
+  b.addEventListener('click',function(){openChild(child.child_key,returnApp||'chores')});
+  return b;
+}
+function row(title,sub,side,kind){
+  var r=document.createElement('div');r.className='row';
+  var main=document.createElement('div');main.className='row-main';
+  main.appendChild(text('div','row-title',title));
+  if(sub)main.appendChild(text('div','row-sub',sub));
+  r.appendChild(main);
+  if(side){var s=text('div','row-side',side);if(kind)s.className+=' pill '+kind;r.appendChild(s)}
+  return r;
+}
+function statusKind(status){return status==='approved'?'good':status==='submitted'?'wait':status==='redo'?'redo':''}
+function setApp(title,sub){
+  el('viewTitle').textContent=title;el('viewSub').textContent=sub||'';
+  clear(el('viewBody'));showView('app');
+}
+function openApp(app){
+  var data=state.data||DEMO_DATA;state.childKey=null;state.app=app;
+  if(app==='chores'){
+    setApp('🧹 Chores','Tap a child to see their chores, goals, points and stars');
+    var grid=document.createElement('div');grid.className='child-grid';
+    if(!(data.children||[]).length)grid.appendChild(emptyBox('No Youth or Teen profiles yet 🌸'));
+    (data.children||[]).forEach(function(child){grid.appendChild(childCard(child,'Tap to open','chores'))});
+    el('viewBody').appendChild(grid);return;
+  }
+  if(app==='rewards'){
+    setApp('⭐ Rewards','Stars and points from approved chores');
+    var rgrid=document.createElement('div');rgrid.className='child-grid';
+    if(!(data.children||[]).length)rgrid.appendChild(emptyBox('No rewards yet ⭐'));
+    (data.children||[]).forEach(function(child){rgrid.appendChild(childCard(child,'Tap for details','rewards'))});
+    el('viewBody').appendChild(rgrid);return;
+  }
+  if(app==='family'){
+    setApp('🏡 Family','Everyone in this household');
+    var profiles=document.createElement('div');profiles.className='profile-grid';
+    if(!(data.family_profiles||[]).length)profiles.appendChild(emptyBox('No family profiles yet 🏡'));
+    (data.family_profiles||[]).forEach(function(person){
+      var card=document.createElement('div');card.className='profile';
+      card.appendChild(text('div','avatar',person.profile_emoji||'⭐'));
+      card.appendChild(text('strong','',person.display_name||'Family member'));
+      card.appendChild(text('span','',person.role_label||person.role||''));
+      profiles.appendChild(card);
+    });
+    el('viewBody').appendChild(profiles);return;
+  }
+  if(app==='notes'){
+    setApp('💌 Family Notes','Notes for the whole household');
+    var rows=document.createElement('div');rows.className='rows';
+    if(!(data.notes||[]).length)rows.appendChild(emptyBox('No family notes yet 💌'));
+    (data.notes||[]).forEach(function(note){
+      rows.appendChild(row((note.pinned?'📌 ':'')+(note.title||'Family note'),note.message||'',(note.author_emoji||'💌')+' '+(note.author_name||'Family')));
+    });
+    el('viewBody').appendChild(rows);return;
+  }
+  if(app==='calendar'){
+    setApp('📅 Calendar','Coming up for the family');
+    var erows=document.createElement('div');erows.className='rows';
+    if(!(data.upcoming_events||[]).length)erows.appendChild(emptyBox('Nothing coming up yet 📅'));
+    (data.upcoming_events||[]).forEach(function(event){
+      erows.appendChild(row(event.title||'Family event',event.details||'',friendlyDate(event.event_date)));
+    });
+    el('viewBody').appendChild(erows);return;
+  }
+  if(app==='routines'){
+    setApp('🌞 Routines','Today in Second Life Time');
+    var rrows=document.createElement('div');rrows.className='rows';
+    if(!(data.routines_today||[]).length)rrows.appendChild(emptyBox('No routines scheduled for today 🌞'));
+    (data.routines_today||[]).forEach(function(routine){
+      rrows.appendChild(row(routine.label||'Routine',(routine.child_emoji||'⭐')+' '+(routine.child_name||'Child'),friendlyTime(routine.time_slt)));
+    });
+    el('viewBody').appendChild(rrows);return;
+  }
+  if(app==='goals'){
+    setApp('🎯 Goals','What each child is working on');
+    var body=el('viewBody');
+    if(!(data.children||[]).length)body.appendChild(emptyBox('No Youth or Teen profiles yet 🎯'));
+    (data.children||[]).forEach(function(child){
+      body.appendChild(text('div','section-title',(child.profile_emoji||'⭐')+' '+(child.display_name||'Child')));
+      var grows=document.createElement('div');grows.className='rows';
+      if(!(child.goals||[]).length)grows.appendChild(emptyBox('No goals right now 🎯'));
+      (child.goals||[]).forEach(function(goal){
+        var sub=[friendlyDate(goal.goal_date),goal.target_minutes?goal.target_minutes+' minutes':''].filter(Boolean).join(' · ');
+        grows.appendChild(row(goal.title||'Goal',sub,goal.status_label||goal.status||'',statusKind(goal.status)));
+      });
+      body.appendChild(grows);
+    });
+    return;
+  }
+  setApp('⚙️ Settings','Parent-only');
+  el('viewBody').appendChild(emptyBox('🔒 Household settings stay with a Parent. Open Settings from the tablet menu with Parent access.'));
+}
+function openChild(key,returnApp){
+  var child=childByKey(key);if(!child)return;
+  state.childKey=key;state.childReturn=returnApp||state.childReturn||'chores';
+  setApp((child.profile_emoji||'⭐')+' '+(child.display_name||'Child'),(child.role||'')+' · chores, goals, points and stars');
+  var body=el('viewBody');
+  var stats=document.createElement('div');stats.className='child-stats';
+  stats.appendChild(pill('⭐ '+(child.stars_total||0)+' stars','good'));
+  stats.appendChild(pill((child.points_total||0)+' points'));
+  stats.appendChild(pill((child.approved_chores||0)+' approved'));
+  if(child.awaiting_review)stats.appendChild(pill(child.awaiting_review+' waiting for review','wait'));
+  body.appendChild(stats);
+  body.appendChild(text('div','section-title','🧹 Chores'));
+  var chores=document.createElement('div');chores.className='rows';
+  if(!(child.chores||[]).length)chores.appendChild(emptyBox('No chores right now 🧹'));
+  (child.chores||[]).forEach(function(chore){
+    chores.appendChild(row(chore.title||'Chore',(chore.points||0)+' points',chore.status_label||chore.status||'',statusKind(chore.status)));
+  });
+  body.appendChild(chores);
+  body.appendChild(text('div','section-title','🎯 Goals'));
+  var goals=document.createElement('div');goals.className='rows';
+  if(!(child.goals||[]).length)goals.appendChild(emptyBox('No goals right now 🎯'));
+  (child.goals||[]).forEach(function(goal){
+    var sub=[friendlyDate(goal.goal_date),goal.target_minutes?goal.target_minutes+' minutes':''].filter(Boolean).join(' · ');
+    goals.appendChild(row(goal.title||'Goal',sub,goal.status_label||goal.status||'',statusKind(goal.status)));
+  });
+  body.appendChild(goals);
+}
+function renderAll(){
+  renderHome();
+  if(state.view==='app'){
+    if(state.childKey&&childByKey(state.childKey))openChild(state.childKey,state.childReturn);
+    else if(state.app&&state.app!=='home')openApp(state.app);
+  }
+}
+function showMessage(emoji,title,message,retry){
+  el('messageEmoji').textContent=emoji;el('messageTitle').textContent=title;el('messageText').textContent=message;
+  el('retryButton').classList.toggle('hidden',!retry);showView('message');
+}
+function loadDemo(){
+  state.data=DEMO_DATA;setMode();renderApps();renderHome();showView('home');
+  setStatus('<strong>Demo preview</strong> · Add tablet pairing to see live family data');
+}
+async function loadLive(isRefresh){
+  if(state.loading)return;
+  state.loading=true;setMode();
+  if(!state.data&&!isRefresh)showMessage('🌸','Loading your family tablet…','Just a moment while KinKeep gets everything ready.',false);
+  var controller=('AbortController' in window)?new AbortController():null;
+  var timer=controller?setTimeout(function(){controller.abort()},10000):null;
+  try{
+    var response=await fetch(ENDPOINT,{
+      method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',referrerPolicy:'no-referrer',
+      body:JSON.stringify({tablet_id:tabletId,device_credential:credential}),
+      signal:controller?controller.signal:undefined
+    });
+    var data=await response.json().catch(function(){return null});
+    if(!response.ok||!data||data.ok!==true)throw new Error((data&&data.error)||'service_unavailable');
+    state.data=data;state.lastGoodAt=new Date();renderApps();renderAll();
+    if(state.view==='message')showView('home');
+    setStatus('<strong>Live family screen</strong> · Updates every minute');
+  }catch(error){
+    if(state.data){
+      setStatus('<strong>Could not refresh</strong> · Showing the last update · Tap Refresh to try again');
+    }else{
+      showMessage('💛','We could not load the family screen','Please check this tablet is paired, then tap Try again.',true);
+      setStatus('<strong>Needs attention</strong> · Live data did not load');
+    }
+  }finally{
+    if(timer)clearTimeout(timer);
+    state.loading=false;
+  }
+}
+el('backButton').addEventListener('click',function(){
+  if(state.childKey){var backTo=state.childReturn||'chores';state.childKey=null;openApp(backTo);}
+  else showView('home');
+});
+el('retryButton').addEventListener('click',function(){if(hasCredentials)loadLive(false);else loadDemo();});
+el('refreshButton').addEventListener('click',function(){if(hasCredentials)loadLive(true);else loadDemo();});
+if(hasCredentials){renderApps();loadLive(false);setInterval(function(){if(!document.hidden)loadLive(true)},REFRESH_MS);}
+else loadDemo();
+</script></body></html>
