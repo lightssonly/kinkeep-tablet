@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=512, initial-scale=1">
+<title>Rheal Pulse HUD</title>
+<style>
+  :root{
+    --red:#c2183f; --red-deep:#6B0F1F; --emerald:#1d9e75; --emerald-deep:#0E4A38;
+    --onyx:#0A0A0B; --card:#17171a; --card2:#1f1f24; --ivory:#F2EFE9;
+    --silver:#C7C9CC; --muted:#9a9aa3; --gold:#e8b34b; --blue:#4b8fe8;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  body{background:var(--onyx); color:var(--ivory); width:512px; height:640px; overflow:hidden;}
+  .screen{display:none; height:576px; padding:22px 24px 10px; overflow:hidden;}
+  .screen.active{display:block;}
+  .top{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px;}
+  .brand{font-size:15px; letter-spacing:3px; color:var(--silver); font-weight:700;}
+  .brand b{color:var(--red);}
+  .clock{font-size:15px; color:var(--muted); font-weight:600;}
+  h1{font-size:30px; font-weight:800; margin-bottom:4px;}
+  .sub{color:var(--muted); font-size:15px; margin-bottom:16px;}
+  .card{background:var(--card); border:1px solid #26262c; border-radius:22px; padding:18px; margin-bottom:14px;}
+  .rings-wrap{display:flex; gap:20px; align-items:center;}
+  .ring-legend{flex:1;}
+  .legend-row{margin-bottom:12px;}
+  .legend-row .lab{font-size:13px; letter-spacing:2px; font-weight:700;}
+  .legend-row .val{font-size:24px; font-weight:800;}
+  .legend-row .goal{color:var(--muted); font-size:15px; font-weight:600;}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  .stat{background:var(--card); border:1px solid #26262c; border-radius:20px; padding:16px;}
+  .stat .lab{font-size:12px; letter-spacing:2px; color:var(--muted); font-weight:700; margin-bottom:6px;}
+  .stat .val{font-size:28px; font-weight:800;}
+  .stat .unit{font-size:15px; color:var(--muted); font-weight:600;}
+  .hr-heart{color:var(--red); font-size:26px;}
+  .btn{display:block; width:100%; border:none; border-radius:18px; padding:16px;
+       font-size:18px; font-weight:800; color:var(--ivory); background:var(--red-deep);
+       cursor:pointer; text-align:center;}
+  .btn.emerald{background:var(--emerald-deep);}
+  .btn.ghost{background:var(--card2); color:var(--silver);}
+  .workout-grid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;}
+  .wo{background:var(--card); border:1px solid #26262c; border-radius:18px;
+      padding:11px 6px; text-align:center; cursor:pointer;}
+  .wo .ic{font-size:22px; margin-bottom:4px;}
+  .wo .nm{font-size:14px; font-weight:700;}
+  .active-wo{background:linear-gradient(135deg,var(--red-deep),#3d0812);
+             border:1px solid #7d1830; border-radius:22px; padding:18px; margin-bottom:14px;}
+  .active-wo .t{font-size:15px; letter-spacing:2px; font-weight:700; color:#f3b8c6;}
+  .active-wo .time{font-size:38px; font-weight:800; margin:4px 0;}
+  .active-wo .row{display:flex; gap:22px; font-size:16px; font-weight:700;}
+  .stage-bar{display:flex; height:22px; border-radius:11px; overflow:hidden; margin:10px 0 8px;}
+  .stage-bar div{height:100%;}
+  .stage-legend{display:flex; gap:16px; font-size:13px; color:var(--muted); font-weight:700;}
+  .dot{display:inline-block; width:10px; height:10px; border-radius:5px; margin-right:5px;}
+  .bar-track{height:12px; background:#26262c; border-radius:6px; overflow:hidden; margin-top:8px;}
+  .bar-fill{height:100%; border-radius:6px;}
+  .row-between{display:flex; justify-content:space-between; align-items:center;}
+  .big{font-size:34px; font-weight:800;}
+  .week{display:flex; align-items:flex-end; gap:10px; height:96px; padding-top:8px;}
+  .day{flex:1; text-align:center;}
+  .day .col{margin:0 auto; width:34px; border-radius:8px 8px 4px 4px; background:var(--red);}
+  .day .dl{font-size:12px; color:var(--muted); font-weight:700; margin-top:6px;}
+  .chips{display:flex; flex-wrap:wrap; gap:8px;}
+  .chip{background:var(--card2); border:1px solid #2c2c33; color:var(--gold);
+        border-radius:999px; padding:6px 11px; font-size:13px; font-weight:700;}
+  .chip.locked{color:#55555e;}
+  nav{height:64px; display:flex; background:#101013; border-top:1px solid #232329;}
+  nav button{flex:1; background:none; border:none; color:var(--muted);
+             font-size:12px; font-weight:800; letter-spacing:1px; cursor:pointer;}
+  nav button .nic{display:block; font-size:21px; margin-bottom:2px;}
+  nav button.on{color:var(--ivory);}
+  nav button.on .nic{color:var(--red);}
+</style>
+</head>
+<body>
+
+<!-- TODAY -->
+<section class="screen" id="s-today">
+  <div class="top"><div class="brand">RHEAL <b>PULSE</b></div><div class="clock" id="clock">2:44 PM</div></div>
+  <h1>Today</h1>
+  <div class="sub" id="today-sub">Ring streak: 4 days — keep it alive</div>
+  <div class="card rings-wrap">
+    <svg width="196" height="196" viewBox="0 0 196 196">
+      <circle cx="98" cy="98" r="86" fill="none" stroke="#3d0a18" stroke-width="17"/>
+      <circle cx="98" cy="98" r="64" fill="none" stroke="#0b3d2c" stroke-width="17"/>
+      <circle cx="98" cy="98" r="42" fill="none" stroke="#14304f" stroke-width="17"/>
+      <circle id="ring-move" cx="98" cy="98" r="86" fill="none" stroke="#c2183f" stroke-width="17"
+              stroke-linecap="round" transform="rotate(-90 98 98)"/>
+      <circle id="ring-ex" cx="98" cy="98" r="64" fill="none" stroke="#1d9e75" stroke-width="17"
+              stroke-linecap="round" transform="rotate(-90 98 98)"/>
+      <circle id="ring-stand" cx="98" cy="98" r="42" fill="none" stroke="#4b8fe8" stroke-width="17"
+              stroke-linecap="round" transform="rotate(-90 98 98)"/>
+    </svg>
+    <div class="ring-legend">
+      <div class="legend-row"><div class="lab" style="color:var(--red)">MOVE</div>
+        <span class="val" id="v-move">412</span> <span class="goal">/ <span id="g-move">600</span> kcal</span></div>
+      <div class="legend-row"><div class="lab" style="color:var(--emerald)">EXERCISE</div>
+        <span class="val" id="v-ex">24</span> <span class="goal">/ <span id="g-ex">30</span> min</span></div>
+      <div class="legend-row"><div class="lab" style="color:var(--blue)">STAND</div>
+        <span class="val" id="v-stand">9</span> <span class="goal">/ <span id="g-stand">12</span> hr</span></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="stat"><div class="lab">STEPS</div><span class="val" id="v-steps">7,842</span></div>
+    <div class="stat"><div class="lab">DISTANCE</div><span class="val" id="v-dist">5.6</span> <span class="unit">km</span></div>
+    <div class="stat"><div class="lab">HEART RATE</div><span class="hr-heart">&#10084;</span> <span class="val" id="v-hr">72</span> <span class="unit">BPM</span></div>
+    <div class="stat"><div class="lab">FLIGHTS</div><span class="val" id="v-flights">6</span></div>
+  </div>
+</section>
+
+<!-- WORKOUT -->
+<section class="screen" id="s-workout">
+  <div class="top"><div class="brand">RHEAL <b>PULSE</b></div><div class="clock">Workout</div></div>
+  <h1>Workout</h1>
+  <div class="sub">Any machine works — or start one yourself</div>
+  <div class="active-wo" id="active-wo">
+    <div class="t" id="wo-type">TREADMILL · MACHINE SENSE</div>
+    <div class="time" id="wo-time">18:42</div>
+    <div class="row"><span id="wo-kcal">186 kcal</span><span id="wo-hr">&#10084; 142 BPM</span><span id="wo-zone">Zone 3</span></div>
+  </div>
+  <div class="workout-grid" id="wo-grid"></div>
+</section>
+
+<!-- SLEEP -->
+<section class="screen" id="s-sleep">
+  <div class="top"><div class="brand">RHEAL <b>PULSE</b></div><div class="clock">Sleep</div></div>
+  <h1>Last Night</h1>
+  <div class="sub">Bedtime goal 11:00 PM · Auto Sleep on</div>
+  <div class="card rings-wrap">
+    <svg width="150" height="150" viewBox="0 0 150 150">
+      <circle cx="75" cy="75" r="63" fill="none" stroke="#1c1c22" stroke-width="15"/>
+      <circle id="ring-sleep" cx="75" cy="75" r="63" fill="none" stroke="#7b6fd6" stroke-width="15"
+              stroke-linecap="round" transform="rotate(-90 75 75)"/>
+      <text x="75" y="76" text-anchor="middle" fill="#F2EFE9" font-size="40" font-weight="800" id="v-sleepscore">86</text>
+      <text x="75" y="100" text-anchor="middle" fill="#9a9aa3" font-size="13" font-weight="700">SCORE</text>
+    </svg>
+    <div class="ring-legend">
+      <div class="legend-row"><div class="lab" style="color:#7b6fd6">ASLEEP</div>
+        <span class="val" id="v-sleepdur">7h 24m</span></div>
+      <div class="legend-row"><div class="lab" style="color:var(--emerald)">READINESS</div>
+        <span class="val" id="v-readiness">82</span> <span class="goal">HRV <span id="v-hrv">64</span> ms</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row-between"><b>Sleep stages</b><span class="sub" style="margin:0">11:12 PM – 6:48 AM</span></div>
+    <div class="stage-bar">
+      <div style="width:18%;background:#4b3f9e"></div>
+      <div style="width:22%;background:#7b6fd6"></div>
+      <div style="width:55%;background:#b7aef0"></div>
+      <div style="width:5%;background:#e8b34b"></div>
+    </div>
+    <div class="stage-legend">
+      <span><span class="dot" style="background:#4b3f9e"></span>Deep 1h 20m</span>
+      <span><span class="dot" style="background:#7b6fd6"></span>REM 1h 38m</span>
+      <span><span class="dot" style="background:#b7aef0"></span>Light 4h 04m</span>
+      <span><span class="dot" style="background:#e8b34b"></span>Awake 22m</span>
+    </div>
+  </div>
+  <button class="btn" onclick="action('sleep-start')">Start Sleep</button>
+</section>
+
+<!-- WELLNESS -->
+<section class="screen" id="s-wellness">
+  <div class="top"><div class="brand">RHEAL <b>PULSE</b></div><div class="clock">Wellness</div></div>
+  <h1>Wellness</h1>
+  <div class="sub">Small habits, every day</div>
+  <div class="card">
+    <div class="row-between"><b>Hydration</b><span><span class="big" id="v-water">1,250</span> <span class="goal" style="color:var(--muted)">/ 2,000 ml</span></span></div>
+    <div class="bar-track"><div class="bar-fill" id="bar-water" style="width:62%;background:var(--blue)"></div></div>
+    <div style="height:12px"></div>
+    <button class="btn ghost" onclick="action('water-250')">+ 250 ml</button>
+  </div>
+  <div class="grid">
+    <div class="stat"><div class="lab">MINDFUL</div><span class="val" id="v-mindful">5</span> <span class="unit">min</span>
+      <div style="height:10px"></div><button class="btn emerald" style="padding:11px" onclick="action('breathe')">Breathe</button></div>
+    <div class="stat"><div class="lab">MOOD · ENERGY</div><span class="val" id="v-mood" style="font-size:23px">Good · 4/5</span>
+      <div style="height:10px"></div><button class="btn ghost" style="padding:11px" onclick="action('mood')">Check in</button></div>
+    <div class="stat"><div class="lab">VITAMINS</div><span class="val" id="v-vit" style="font-size:23px">Taken &#10003;</span>
+      <div class="sub" style="margin:6px 0 0">Reminder 9:00 AM</div></div>
+    <div class="stat"><div class="lab">WEIGHT</div><span class="val" id="v-weight">70.5</span> <span class="unit">kg</span>
+      <div class="sub" style="margin:6px 0 0">Log in watch menu</div></div>
+  </div>
+</section>
+
+<!-- TRENDS -->
+<section class="screen" id="s-trends">
+  <div class="top"><div class="brand">RHEAL <b>PULSE</b></div><div class="clock">Trends</div></div>
+  <h1>Your Week</h1>
+  <div class="sub">Move calories · ring closes 5/7</div>
+  <div class="card">
+    <div class="week" id="week"></div>
+  </div>
+  <div class="grid">
+    <div class="stat"><div class="lab">RING STREAK</div><span class="val" id="v-ringstreak">4</span> <span class="unit">days · best 9</span></div>
+    <div class="stat"><div class="lab">EXERCISE STREAK</div><span class="val" id="v-exstreak">6</span> <span class="unit">days · best 12</span></div>
+  </div>
+  <div style="height:14px"></div>
+  <div class="card">
+    <div class="row-between" style="margin-bottom:12px"><b>Awards</b><span class="sub" style="margin:0" id="v-awardcount">7 / 20</span></div>
+    <div class="chips" id="awards"></div>
+  </div>
+</section>
+
+<nav id="nav"></nav>
+
+<script>
+  var q = new URLSearchParams(location.search);
+  function num(k, d){ var v = parseFloat(q.get(k)); return isNaN(v) ? d : v; }
+  function set(id, txt){ var e = document.getElementById(id); if (e) e.textContent = txt; }
+  function ring(id, frac, r){
+    var c = 2 * Math.PI * r;
+    var e = document.getElementById(id);
+    e.setAttribute("stroke-dasharray", (Math.min(frac,1) * c) + " " + c);
+  }
+  // LSL bridge: taps navigate to ?action=<name>&t=<ts>&screen=<tab>;
+  // the HUD script polls PRIM_MEDIA_CURRENT_URL, acts, then refreshes
+  // the URL with live values (action removed).
+  var curScreen = q.get("screen") || "today";
+  function action(name){
+    var u = new URLSearchParams(location.search);
+    u.set("action", name); u.set("t", Date.now()); u.set("screen", curScreen);
+    location.search = u.toString();
+  }
+
+  var move = num("move", 412), gMove = num("gmove", 600);
+  var ex = num("ex", 24), gEx = num("gex", 30);
+  var stand = num("stand", 9), gStand = num("gstand", 12);
+  set("v-move", Math.round(move)); set("g-move", Math.round(gMove));
+  set("v-ex", Math.round(ex)); set("g-ex", Math.round(gEx));
+  set("v-stand", Math.round(stand)); set("g-stand", Math.round(gStand));
+  ring("ring-move", move / gMove, 86);
+  ring("ring-ex", ex / gEx, 64);
+  ring("ring-stand", stand / gStand, 42);
+  set("v-steps", Math.round(num("steps", 7842)).toLocaleString());
+  set("v-dist", num("dist", 5.6).toFixed(1));
+  set("v-hr", Math.round(num("hr", 72)));
+  set("v-flights", Math.round(num("flights", 6)));
+  var score = num("sleepscore", 86);
+  set("v-sleepscore", Math.round(score));
+  ring("ring-sleep", score / 100, 63);
+  set("v-readiness", Math.round(num("readiness", 82)));
+  set("v-hrv", Math.round(num("hrv", 64)));
+  set("v-water", Math.round(num("water", 1250)).toLocaleString());
+  document.getElementById("bar-water").style.width =
+    Math.min(100, num("water",1250) / num("gwater",2000) * 100) + "%";
+
+  var workouts = [["Walk","&#128694;"],["Run","&#127939;"],["Treadmill","&#9889;"],
+    ["Bike","&#128690;"],["Elliptical","&#128260;"],["Rower","&#128675;"],
+    ["Stair","&#129692;"],["Strength","&#127947;"],["HIIT","&#128293;"],
+    ["Dance","&#128131;"],["Yoga","&#129496;"],["Swim","&#127946;"]];
+  document.getElementById("wo-grid").innerHTML = workouts.map(function(w){
+    return '<div class="wo" onclick="action(\'workout-' + w[0].toLowerCase() + '\')">'
+      + '<div class="ic">' + w[1] + '</div><div class="nm">' + w[0] + '</div></div>';
+  }).join("");
+
+  var weekData = (q.get("week") || "520,640,310,705,588,760,412").split(",").map(Number);
+  var days = ["M","T","W","T","F","S","S"];
+  var max = Math.max.apply(null, weekData.concat([gMove]));
+  document.getElementById("week").innerHTML = weekData.map(function(v, i){
+    var h = Math.max(10, v / max * 70);
+    var col = v >= gMove ? "var(--emerald)" : "var(--red)";
+    return '<div class="day"><div class="col" style="height:' + h + 'px;background:' + col
+      + '"></div><div class="dl">' + days[i] + '</div></div>';
+  }).join("");
+
+  var awards = ["First Workout","10 Workouts","First Ring Close","3-Day Ring Streak",
+    "10,000 Steps","Hydration Goal","8-Hour Sleep"];
+  var locked = ["7-Day Ring Streak","100 Workouts","Sleep Score 90+"];
+  document.getElementById("awards").innerHTML =
+    awards.map(function(a){ return '<span class="chip">&#9733; ' + a + '</span>'; }).join("")
+    + locked.map(function(a){ return '<span class="chip locked">' + a + '</span>'; }).join("");
+
+
+  // live values from the Core script (demo defaults when absent)
+  function mmss(sec){ sec = Math.round(sec);
+    return Math.floor(sec/60) + ":" + ("0" + (sec % 60)).slice(-2); }
+  var wo = q.get("wo");
+  if (wo === "none") {
+    document.getElementById("active-wo").style.display = "none";
+  } else if (wo) {
+    set("wo-type", wo.toUpperCase() + " · LIVE");
+    set("wo-time", mmss(num("wosec", 0)));
+    set("wo-kcal", Math.round(num("wokcal", 0)) + " kcal");
+    set("wo-hr", "\u2764 " + Math.round(num("hr", 72)) + " BPM");
+    var zone = num("hr",72) < 100 ? 1 : num("hr",72) < 120 ? 2 :
+               num("hr",72) < 140 ? 3 : num("hr",72) < 160 ? 4 : 5;
+    set("wo-zone", "Zone " + zone);
+  }
+  if (q.get("sleepmin")) {
+    var sm = Math.round(num("sleepmin", 0));
+    set("v-sleepdur", Math.floor(sm/60) + "h " + (sm % 60) + "m");
+  }
+  if (q.get("sleeping") === "1") {
+    var sb = document.querySelector("#s-sleep .btn");
+    sb.textContent = "Wake Up";
+    sb.setAttribute("onclick", "action('sleep-wake')");
+  }
+  if (q.get("ringstreak"))
+    set("today-sub", "Ring streak: " + q.get("ringstreak") + " days — keep it alive");
+  if (q.get("ringstreak")) set("v-ringstreak", q.get("ringstreak"));
+  if (q.get("exstreak")) set("v-exstreak", q.get("exstreak"));
+  if (q.get("awards")) set("v-awardcount", q.get("awards") + " / 20");
+  if (q.get("mindful")) set("v-mindful", q.get("mindful"));
+  if (q.get("mood")) set("v-mood", q.get("mood") + " · " + (q.get("energy") || "0") + "/5");
+  if (q.get("vit") === "0") set("v-vit", "Not yet");
+  if (q.get("vit") === "1") set("v-vit", "Taken \u2713");
+  if (q.get("weight")) set("v-weight", num("weight", 0).toFixed(1));
+  var now = new Date();
+  var hh = now.getHours() % 12; if (hh === 0) hh = 12;
+  set("clock", hh + ":" + ("0" + now.getMinutes()).slice(-2)
+      + (now.getHours() >= 12 ? " PM" : " AM"));
+
+  var tabs = [["today","&#9673;","TODAY"],["workout","&#9889;","WORKOUT"],
+    ["sleep","&#9790;","SLEEP"],["wellness","&#10047;","WELLNESS"],["trends","&#128200;","TRENDS"]];
+  var start = curScreen;
+  document.getElementById("nav").innerHTML = tabs.map(function(t){
+    return '<button data-s="' + t[0] + '" onclick="show(\'' + t[0] + '\')">'
+      + '<span class="nic">' + t[1] + '</span>' + t[2] + '</button>';
+  }).join("");
+  function show(name){
+    curScreen = name;
+    tabs.forEach(function(t){
+      document.getElementById("s-" + t[0]).classList.toggle("active", t[0] === name);
+    });
+    document.querySelectorAll("nav button").forEach(function(b){
+      b.classList.toggle("on", b.dataset.s === name);
+    });
+  }
+  show(start);
+</script>
+</body>
+</html>
