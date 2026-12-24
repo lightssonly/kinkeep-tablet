@@ -117,6 +117,7 @@
     <div class="t" id="wo-type">TREADMILL · MACHINE SENSE</div>
     <div class="time" id="wo-time">18:42</div>
     <div class="row"><span id="wo-kcal">186 kcal</span><span id="wo-hr">&#10084; 142 BPM</span><span id="wo-zone">Zone 3</span></div>
+    <div style="display:flex;gap:10px;margin-top:12px"><button class="btn ghost" style="padding:10px" onclick="action('workout-pause')">Pause / Resume</button><button class="btn ghost" style="padding:10px" onclick="action('workout-end')">End</button></div>
   </div>
   <div class="workout-grid" id="wo-grid"></div>
 </section>
@@ -314,10 +315,16 @@
     ["sleep","&#9790;","SLEEP"],["wellness","&#10047;","WELLNESS"],["trends","&#128200;","TRENDS"]];
   var start = curScreen;
   document.getElementById("nav").innerHTML = tabs.map(function(t){
-    return '<button data-s="' + t[0] + '" onclick="show(\'' + t[0] + '\')">'
+    return '<button data-s="' + t[0] + '" onclick="show(\'' + t[0] + '\', true)">'
       + '<span class="nic">' + t[1] + '</span>' + t[2] + '</button>';
   }).join("");
-  function show(name){
+  function show(name, navigate){
+    if (navigate && name !== curScreen) {
+      var u = new URLSearchParams(location.search);
+      u.set("screen", name); u.delete("action"); u.delete("t");
+      location.search = u.toString();
+      return;
+    }
     curScreen = name;
     tabs.forEach(function(t){
       document.getElementById("s-" + t[0]).classList.toggle("active", t[0] === name);
